@@ -14,6 +14,11 @@
 #include <zephyr/drivers/mspi.h>
 #include <zephyr/pm/device_runtime.h>
 #include "memc_mspi_aps_z8.h"
+
+#ifdef CONFIG_SHARED_MULTI_HEAP
+#include <zephyr/multi_heap/shared_multi_heap.h>
+#endif
+
 #if CONFIG_SOC_FAMILY_AMBIQ
 #include "mspi_ambiq.h"
 typedef struct mspi_ambiq_timing_cfg mspi_timing_cfg;
@@ -38,6 +43,14 @@ LOG_MODULE_REGISTER(memc_mspi_aps_z8, CONFIG_MEMC_LOG_LEVEL);
 #define APS_Z8_GLOBAL_RESET            0xFF
 #define APS_Z8_WRITE_REGISTER          0xC0
 #define APS_Z8_READ_REGISTER           0x40
+
+#ifdef CONFIG_SHARED_MULTI_HEAP
+struct shared_multi_heap_region smh_psram = {
+	.addr = DT_REG_ADDR(DT_NODELABEL(psram)),
+	.size = DT_REG_SIZE(DT_NODELABEL(psram)),
+	.attr = SMH_REG_ATTR_EXTERNAL,
+};
+#endif
 
 struct memc_mspi_aps_z8_config {
 	uint32_t                       port;
@@ -628,6 +641,15 @@ static int memc_mspi_aps_z8_init(const struct device *psram)
 	    !cfg->pm_dev_rt_auto) {
 		release(psram);
 	}
+
+#ifdef CONFIG_SHARED_MULTI_HEAP
+	shared_multi_heap_pool_init();
+	int ret = shared_multi_heap_add(&smh_psram, NULL);
+
+	if (ret < 0) {
+		return ret;
+	}
+#endif
 
 	return 0;
 }
